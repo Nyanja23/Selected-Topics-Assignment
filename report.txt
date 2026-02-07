@@ -1,0 +1,198 @@
+================================================================================
+                        TASK MANAGEMENT SYSTEM
+                      Project Report
+                Selected Topics in Software Engineering
+                NAME: NYANJA JOSEPH
+                REG NO. JAN23/BSE/2232U
+================================================================================
+
+
+1. INTRODUCTION
+--------------------------------------------------------------------------------
+
+This report documents the development of a Task Management System built using 
+the Laravel PHP framework. The project demonstrates core software engineering 
+concepts including Object-Oriented Programming (OOP), the Model-View-Controller 
+(MVC) architectural pattern, and modern web development practices.
+
+The system allows users to create, view, edit, delete, and mark tasks as 
+completed. It was developed as a practical demonstration of Laravel's features 
+including Eloquent ORM, Blade templating, form validation, and RESTful routing.
+
+
+2. TECHNICAL IMPLEMENTATION
+--------------------------------------------------------------------------------
+
+2.1 Technologies Used
+- Laravel Framework (Latest Stable Version)
+- PHP 8.x
+- MySQL Database
+- Bootstrap 5 (CSS Framework via CDN)
+- Blade Templating Engine
+
+2.2 Database Design
+The system uses a single 'tasks' table with the following structure:
+- id: Primary key (auto-increment)
+- title: VARCHAR(255) - Task title
+- description: TEXT - Task description
+- status: ENUM('pending', 'completed') - Task status
+- due_date: DATE - Task due date
+- created_at: TIMESTAMP - Record creation time
+- updated_at: TIMESTAMP - Last update time
+
+
+3. MVC ARCHITECTURE IMPLEMENTATION
+--------------------------------------------------------------------------------
+
+3.1 Model (app/Models/Task.php)
+The Task model represents the 'tasks' database table using Laravel's Eloquent 
+ORM. It demonstrates OOP principles through:
+- Encapsulation: Protected $fillable property controls mass assignment
+- Methods: isCompleted(), markAsCompleted(), isOverdue() provide behavior
+- Attribute Casting: $casts converts due_date to Carbon date objects
+- Query Scopes: scopePending() and scopeCompleted() for reusable queries
+
+3.2 View (resources/views/tasks/)
+Blade templates handle the presentation layer:
+- layout.blade.php: Master template with Bootstrap styling
+- index.blade.php: Lists all tasks with status badges and action buttons
+- create.blade.php: Form for creating new tasks with validation
+- edit.blade.php: Form for editing existing tasks
+- show.blade.php: Displays single task details
+
+Blade features used: @extends, @section, @yield, @foreach, @if, @error, @csrf, @method
+
+3.3 Controller (app/Http/Controllers/TaskController.php)
+The resource controller handles HTTP requests:
+- index(): Display all tasks
+- create(): Show create form
+- store(): Save new task (with validation)
+- show(): Display single task
+- edit(): Show edit form
+- update(): Update existing task
+- destroy(): Delete task
+- toggleStatus(): Custom method to toggle task status
+
+
+4. KEY FEATURES IMPLEMENTED
+--------------------------------------------------------------------------------
+
+4.1 CRUD Operations
+- CREATE: Users can add new tasks with title, description, and due date
+- READ: View all tasks or individual task details
+- UPDATE: Edit task information and change status
+- DELETE: Remove tasks permanently
+
+4.2 Form Validation
+Server-side validation ensures data integrity:
+- Title: Required, string, max 255 characters
+- Description: Required
+- Due Date: Required, must be today or future date (for new tasks)
+- Status: Required, must be 'pending' or 'completed' (for updates)
+
+4.3 User Interface Features
+- Responsive design using Bootstrap 5
+- Status badges (pending/completed)
+- Overdue task highlighting
+- Flash messages for user feedback
+- Task statistics summary (total, pending, completed)
+- Confirmation dialogs for delete actions
+
+
+5. ROUTING STRUCTURE
+--------------------------------------------------------------------------------
+
+The application uses RESTful resource routing:
+
+Method   | URI                      | Action        | Description
+---------|--------------------------|---------------|-------------------------
+GET      | /tasks                   | index         | List all tasks
+GET      | /tasks/create            | create        | Show create form
+POST     | /tasks                   | store         | Save new task
+GET      | /tasks/{task}            | show          | Display task details
+GET      | /tasks/{task}/edit       | edit          | Show edit form
+PUT      | /tasks/{task}            | update        | Update task
+DELETE   | /tasks/{task}            | destroy       | Delete task
+PATCH    | /tasks/{task}/toggle     | toggleStatus  | Toggle task status
+
+
+6. INSTALLATION INSTRUCTIONS
+--------------------------------------------------------------------------------
+
+Step 1: Create Laravel Project (if starting fresh)
+    composer create-project laravel/laravel task-manager
+
+Step 2: Configure Database
+    - Create a MySQL database named 'task_manager'
+    - Update .env file with database credentials:
+        DB_CONNECTION=mysql
+        DB_HOST=127.0.0.1
+        DB_PORT=3306
+        DB_DATABASE=task_manager
+        DB_USERNAME=root
+        DB_PASSWORD=your_password
+
+Step 3: Run Migrations
+    php artisan migrate
+
+Step 4: Start Development Server
+    php artisan serve
+
+Step 5: Access Application
+    Open browser and navigate to: http://127.0.0.1:8000
+
+
+7. OOP CONCEPTS DEMONSTRATED
+--------------------------------------------------------------------------------
+
+7.1 Encapsulation
+- Model properties are protected; access via methods
+- $fillable array controls what can be mass-assigned
+- Validation rules encapsulate data requirements
+
+7.2 Inheritance
+- Task extends Model (Eloquent base class)
+- TaskController extends Controller (base controller)
+- Views extend layout.blade.php (template inheritance)
+
+7.3 Abstraction
+- Eloquent abstracts database operations
+- Route model binding abstracts record retrieval
+- Blade abstracts HTML generation
+
+
+8. CONCLUSION
+--------------------------------------------------------------------------------
+
+This Task Management System successfully demonstrates the practical application 
+of Laravel's MVC architecture and object-oriented programming principles. The 
+project showcases essential web development concepts including:
+
+- Database migrations and Eloquent ORM for data persistence
+- Resource controllers for RESTful API design
+- Blade templates for clean, maintainable views
+- Form validation for data integrity
+- Bootstrap integration for responsive UI
+
+The system provides a solid foundation for understanding Laravel development 
+and can be extended with additional features such as user authentication, 
+task categories, priority levels, and email notifications.
+
+
+================================================================================
+                              END OF REPORT
+================================================================================
+
+Files Structure:
+----------------
+app/Models/Task.php                                    - Task Model
+app/Http/Controllers/TaskController.php                - Resource Controller
+database/migrations/xxxx_create_tasks_table.php        - Database Migration
+routes/web.php                                         - Route Definitions
+resources/views/tasks/layout.blade.php                 - Master Layout
+resources/views/tasks/index.blade.php                  - Task List View
+resources/views/tasks/create.blade.php                 - Create Form View
+resources/views/tasks/edit.blade.php                   - Edit Form View
+resources/views/tasks/show.blade.php                   - Task Details View
+
+================================================================================

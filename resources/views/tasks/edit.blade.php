@@ -144,6 +144,40 @@
                         <div class="form-text">Note: You can set any date when editing (not restricted to future dates).</div>
                     </div>
 
+                    {{-- FEATURE 2: Priority Field (NEW) --}}
+                    <div class="mb-3">
+                        <label for="priority" class="form-label">
+                            Priority Level <span class="text-danger">*</span>
+                        </label>
+                        {{--
+                            SELECT DROPDOWN FOR PRIORITY:
+                            Allows editing task priority
+                            Uses old() to show previous value if validation failed
+                        --}}
+                        <select 
+                            class="form-select @error('priority') is-invalid @enderror" 
+                            id="priority" 
+                            name="priority"
+                            required
+                        >
+                            <option value="low" {{ old('priority', $task->priority) == 'low' ? 'selected' : '' }}>
+                                Low Priority
+                            </option>
+                            <option value="medium" {{ old('priority', $task->priority) == 'medium' ? 'selected' : '' }}>
+                                Medium Priority
+                            </option>
+                            <option value="high" {{ old('priority', $task->priority) == 'high' ? 'selected' : '' }}>
+                                High Priority
+                            </option>
+                        </select>
+                        @error('priority')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
+                        <div class="form-text">Update the priority level of this task.</div>
+                    </div>
+
                     {{-- Status Field --}}
                     <div class="mb-4">
                         <label for="status" class="form-label">

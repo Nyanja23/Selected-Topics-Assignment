@@ -64,6 +64,8 @@ class Task extends Model
         'description',  // Task description
         'status',       // Task status (pending/completed)
         'due_date',     // Task due date
+        'priority',     // Task priority (low/medium/high)
+        'user_id',      // User who owns this task
     ];
 
     /**
@@ -172,5 +174,110 @@ class Task extends Model
     public function scopeCompleted($query)
     {
         return $query->where('status', 'completed');
+    }
+
+    /**
+     * RELATIONSHIP: User (Many-to-One / Inverse)
+     * 
+     * A task belongs to a user.
+     * This is an inverse relationship - many tasks can belong to one user.
+     * 
+     * Usage: $task->user - Get the user who owns this task
+     * 
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Priority Helper Methods
+     * 
+     * These methods provide semantic checks for task priority levels.
+     * This demonstrates OOP encapsulation - providing clear, reusable methods.
+     */
+
+    /**
+     * Check if task has high priority
+     * 
+     * @return bool
+     */
+    public function isHighPriority(): bool
+    {
+        return $this->priority === 'high';
+    }
+
+    /**
+     * Check if task has medium priority
+     * 
+     * @return bool
+     */
+    public function isMediumPriority(): bool
+    {
+        return $this->priority === 'medium';
+    }
+
+    /**
+     * Check if task has low priority
+     * 
+     * @return bool
+     */
+    public function isLowPriority(): bool
+    {
+        return $this->priority === 'low';
+    }
+
+    /**
+     * Get priority badge color for UI
+     * 
+     * Returns Bootstrap color class based on priority
+     * Used for displaying priority visually
+     * 
+     * @return string
+     */
+    public function getPriorityColor(): string
+    {
+        return match($this->priority) {
+            'high' => 'danger',      // Red for high priority
+            'medium' => 'warning',   // Yellow for medium priority
+            'low' => 'info',         // Blue for low priority
+            default => 'secondary'
+        };
+    }
+
+    /**
+     * Scope: Get only high priority tasks
+     * 
+     * Usage: Task::highPriority()->get()
+     * 
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeHighPriority($query)
+    {
+        return $query->where('priority', 'high');
+    }
+
+    /**
+     * Scope: Get only medium priority tasks
+     * 
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeMediumPriority($query)
+    {
+        return $query->where('priority', 'medium');
+    }
+
+    /**
+     * Scope: Get only low priority tasks
+     * 
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeLowPriority($query)
+    {
+        return $query->where('priority', 'low');
     }
 }

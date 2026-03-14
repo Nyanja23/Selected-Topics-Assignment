@@ -30,6 +30,7 @@ use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Auth;
 
 class TaskController extends Controller
 {
@@ -38,22 +39,88 @@ class TaskController extends Controller
      * 
      * ROUTING: GET /tasks
      * 
-     * This method retrieves all tasks from the database
-     * and passes them to the index view for display.
+     * FEATURE 1: SEARCH & FILTERING
+     * This enhanced index method now supports:
+     * - Search by task title or description
+     * - Filter by status (pending/completed)
+     * - Filter by priority (high/medium/low)
+     * - Sort options (newest, oldest, due date, priority)
      * 
-     * ELOQUENT: Task::latest() orders by created_at descending
+     * Query Parameters:
+     * - search: Search term to match in title/description
+     * - status: Filter by task status
+     * - priority: Filter by task priority
+     * - sort: Sort order (newest, oldest, due_date, priority)
      * 
+     * This demonstrates:
+     * - Query building with Eloquent
+     * - Dynamic filtering logic
+     * - Search functionality
+     * - Multiple sort options
+     * 
+     * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\View\View
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        // Retrieve all tasks, ordered by most recent first
-        // latest() is a shortcut for orderBy('created_at', 'desc')
-        $tasks = Task::latest()->get();
+        // Start with base query - get latest tasks first
+        // AUTHENTICATION: Filter tasks by current authenticated user
+        $query = Task::where('user_id', Auth::id())->latest();
 
-        // Return the index view with tasks data
-        // compact('tasks') creates ['tasks' => $tasks]
-        return view('tasks.index', compact('tasks'));
+        // SEARCH FEATURE: Search by title or description
+        // When user enters search term, find tasks containing it
+        if ($request->filled('search')) {
+            $searchTerm = $request->input('search');
+            $query->where(function ($q) use ($searchTerm) {
+                // Use 'like' for partial matching (case-insensitive)
+                $q->where('title', 'like', "%{$searchTerm}%")
+                  ->orWhere('description', 'like', "%{$searchTerm}%");
+            });
+        }
+
+        // FILTER FEATURE: Filter by status
+        // Allow users to see only pending or completed tasks
+        if ($request->filled('status')) {
+            $status = $request->input('status');
+            if (in_array($status, ['pending', 'completed'])) {
+                $query->where('status', $status);
+            }
+        }
+
+        // FILTER FEATURE: Filter by priority
+        // Allow filtering by high, medium, or low priority
+        if ($request->filled('priority')) {
+            $priority = $request->input('priority');
+            if (in_array($priority, ['high', 'medium', 'low'])) {
+                $query->where('priority', $priority);
+            }
+        }
+
+        // SORT FEATURE: Dynamic sorting based on user selection
+        // Different sort options to organize tasks
+        $sort = $request->input('sort', 'newest');
+        match($sort) {
+            'oldest' => $query->oldest(),  // Oldest first (change from latest)
+            'due_date' => $query->orderBy('due_date', 'asc'),  // Sort by due date ascending
+            'priority' => $query->orderByRaw("FIELD(priority, 'high', 'medium', 'low')"),  // High to low priority
+            default => $query->latest()  // Default: newest first
+        };
+
+        // Execute query and retrieve filtered/searched tasks
+        $tasks = $query->get();
+
+        // Return the index view with:
+        // - tasks: The filtered/searched task collection
+        // - filters: Current filter values (for form repopulation)
+        return view('tasks.index', [
+            'tasks' => $tasks,
+            'filters' => [
+                'search' => $request->input('search'),
+                'status' => $request->input('status'),
+                'priority' => $request->input('priority'),
+                'sort' => $sort,
+            ]
+        ]);
     }
 
     /**
@@ -92,7 +159,7 @@ class TaskController extends Controller
     public function store(Request $request): RedirectResponse
     {
         /**
-         * VALIDATION RULES
+         * VALIDATION RULES - UPDATED for Priority
          * 
          * validate() method checks the request data against rules:
          * - required: Field must not be empty
@@ -100,6 +167,7 @@ class TaskController extends Controller
          * - max:255: Maximum 255 characters
          * - date: Must be a valid date
          * - after_or_equal:today: Date must be today or in the future
+         * - in:low,medium,high: Priority must be one of these values
          * 
          * If validation fails, Laravel automatically:
          * 1. Redirects back to the previous page
@@ -110,21 +178,26 @@ class TaskController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'required|string',
             'due_date' => 'required|date|after_or_equal:today',
+            'priority' => 'required|in:low,medium,high',  // NEW: Priority validation
         ]);
 
         /**
-         * ELOQUENT: Creating a new record
+         * ELOQUENT: Creating a new record with Priority and User Association
          * 
          * Task::create() is a mass assignment method.
          * It creates a new Task instance and saves it to the database.
          * Only fields listed in $fillable (in the model) can be set.
          * 
          * We add 'status' => 'pending' as the default for new tasks.
+         * Priority is now included from validated data.
+         * AUTHENTICATION: Automatically associate task with current authenticated user
          */
         Task::create([
+            'user_id' => Auth::id(),  // NEW: Associate task with authenticated user
             'title' => $validated['title'],
             'description' => $validated['description'],
             'due_date' => $validated['due_date'],
+            'priority' => $validated['priority'],  // NEW: Set priority from form
             'status' => 'pending', // Default status for new tasks
         ]);
 
@@ -133,9 +206,6 @@ class TaskController extends Controller
          * 
          * After creating the task, we redirect to the index page
          * with a success message stored in the session.
-         * 
-         * route('tasks.index') generates the URL for the index route.
-         * with('success', '...') flashes a message to the session.
          */
         return redirect()
             ->route('tasks.index')
@@ -151,11 +221,20 @@ class TaskController extends Controller
      * Laravel automatically resolves the Task model from the {task}
      * parameter in the URL. If the task doesn't exist, a 404 is thrown.
      * 
+     * AUTHORIZATION:
+     * Check that the task belongs to the authenticated user.
+     * If not, abort with 403 Forbidden response.
+     * 
      * @param  \App\Models\Task  $task
      * @return \Illuminate\View\View
      */
     public function show(Task $task): View
     {
+        // AUTHENTICATION: Verify task belongs to current user
+        if ($task->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access to this task');
+        }
+
         // Return the show view with the task data
         return view('tasks.show', compact('task'));
     }
@@ -168,11 +247,20 @@ class TaskController extends Controller
      * This method retrieves the task and passes it to the edit form.
      * Route model binding automatically fetches the task.
      * 
+     * AUTHORIZATION:
+     * Check that the task belongs to the authenticated user.
+     * If not, abort with 403 Forbidden response.
+     * 
      * @param  \App\Models\Task  $task
      * @return \Illuminate\View\View
      */
     public function edit(Task $task): View
     {
+        // AUTHENTICATION: Verify task belongs to current user
+        if ($task->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access to this task');
+        }
+
         // Return the edit form view with the task data
         return view('tasks.edit', compact('task'));
     }
@@ -187,29 +275,41 @@ class TaskController extends Controller
      * 2. Updates the task record
      * 3. Redirects with success message
      * 
+     * AUTHORIZATION:
+     * Check that the task belongs to the authenticated user.
+     * If not, abort with 403 Forbidden response.
+     * 
      * @param  \Illuminate\Http\Request  $request
      * @param  \App\Models\Task  $task
      * @return \Illuminate\Http\RedirectResponse
      */
     public function update(Request $request, Task $task): RedirectResponse
     {
+        // AUTHENTICATION: Verify task belongs to current user
+        if ($task->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access to this task');
+        }
         /**
-         * VALIDATION for update
+         * VALIDATION for update - UPDATED with Priority
          * 
-         * Same validation rules as store().
-         * Note: We validate before updating for security.
+         * Validation rules for updating a task:
+         * - priority is now included (can be changed on update)
+         * - due_date doesn't require after_or_equal:today (can edit past dates)
+         * - status must be pending or completed
          */
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'required|string',
             'due_date' => 'required|date',
             'status' => 'required|in:pending,completed',
+            'priority' => 'required|in:low,medium,high',  // NEW: Validate priority
         ]);
 
         /**
-         * ELOQUENT: Updating an existing record
+         * ELOQUENT: Updating an existing record with Priority
          * 
          * The update() method updates the task with the validated data.
+         * Priority is now included in the update.
          * Only fields in $fillable can be updated via mass assignment.
          */
         $task->update($validated);
@@ -229,11 +329,19 @@ class TaskController extends Controller
      * 
      * This method permanently deletes the task from the database.
      * 
+     * AUTHORIZATION:
+     * Check that the task belongs to the authenticated user.
+     * If not, abort with 403 Forbidden response.
+     * 
      * @param  \App\Models\Task  $task
      * @return \Illuminate\Http\RedirectResponse
      */
     public function destroy(Task $task): RedirectResponse
     {
+        // AUTHENTICATION: Verify task belongs to current user
+        if ($task->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access to this task');
+        }
         /**
          * ELOQUENT: Deleting a record
          * 
@@ -258,11 +366,20 @@ class TaskController extends Controller
      * This is a custom method (not part of standard resource controller)
      * that allows users to quickly toggle a task's status.
      * 
+     * AUTHORIZATION:
+     * Check that the task belongs to the authenticated user.
+     * If not, abort with 403 Forbidden response.
+     * 
      * @param  \App\Models\Task  $task
      * @return \Illuminate\Http\RedirectResponse
      */
     public function toggleStatus(Task $task): RedirectResponse
     {
+        // AUTHENTICATION: Verify task belongs to current user
+        if ($task->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access to this task');
+        }
+
         /**
          * Toggle the status using model methods
          * 

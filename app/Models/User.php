@@ -45,4 +45,22 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    /**
+     * RELATIONSHIP: Tasks (One-to-Many)
+     * 
+     * A user can have many tasks.
+     * This defines a one-to-many relationship where One User has Many Tasks.
+     * 
+     * Usage: $user->tasks - Get all tasks belonging to this user
+     *        $user->tasks()->count() - Count tasks for this user
+     * 
+     * This demonstrates OOP encapsulation and database relationships.
+     * 
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function tasks()
+    {
+        return $this->hasMany(Task::class);
+    }
 }

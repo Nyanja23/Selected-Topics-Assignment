@@ -117,7 +117,7 @@
                     </div>
 
                     {{-- Due Date Field --}}
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label for="due_date" class="form-label">
                             Due Date <span class="text-danger">*</span>
                         </label>
@@ -144,6 +144,42 @@
                         <div class="form-text">When should this task be completed? Must be today or a future date.</div>
                     </div>
 
+                    {{-- FEATURE 2: Priority Field (NEW) --}}
+                    <div class="mb-4">
+                        <label for="priority" class="form-label">
+                            Priority Level <span class="text-danger">*</span>
+                        </label>
+                        {{--
+                            SELECT DROPDOWN FOR PRIORITY:
+                            - Allows user to choose priority when creating task
+                            - Default is "medium" priority
+                            - Uses HTML select element with three options
+                        --}}
+                        <select 
+                            class="form-select @error('priority') is-invalid @enderror" 
+                            id="priority" 
+                            name="priority"
+                            required
+                        >
+                            <option value="">Select priority...</option>
+                            <option value="low" {{ old('priority') === 'low' ? 'selected' : '' }}>
+                                <i class="bi bi-dash-circle"></i> Low Priority
+                            </option>
+                            <option value="medium" {{ old('priority') === 'medium' || !old('priority') ? 'selected' : '' }}>
+                                <i class="bi bi-exclamation-circle"></i> Medium Priority
+                            </option>
+                            <option value="high" {{ old('priority') === 'high' ? 'selected' : '' }}>
+                                <i class="bi bi-exclamation-circle-fill"></i> High Priority
+                            </option>
+                        </select>
+                        @error('priority')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
+                        <div class="form-text">Assign a priority level to help manage your workload.</div>
+                    </div>
+
                     {{-- Form Action Buttons --}}
                     <div class="d-flex justify-content-between align-items-center">
                         <a href="{{ route('tasks.index') }}" class="btn btn-outline-secondary">
@@ -168,6 +204,7 @@
                     <li><strong>Title:</strong> Required field, maximum 255 characters</li>
                     <li><strong>Description:</strong> Required field</li>
                     <li><strong>Due Date:</strong> Required, must be today or a future date</li>
+                    <li><strong>Priority:</strong> Required field (Low, Medium, or High)</li>
                 </ul>
                 <hr>
                 <small class="text-muted">
